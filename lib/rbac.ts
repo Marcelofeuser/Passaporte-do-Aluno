@@ -47,6 +47,10 @@ const PERMISSIONS = {
   'school:manage_discipline': ['SCHOOL_ADMIN', 'COORDINATOR', 'TEACHER'],
   'school:manage_achievements': ['SCHOOL_ADMIN', 'COORDINATOR', 'TEACHER'],
   'school:manage_all_discipline': ['SCHOOL_ADMIN', 'COORDINATOR'],
+  'school:view_communication': ['SCHOOL_ADMIN', 'COORDINATOR', 'TEACHER', 'LIBRARIAN'],
+  'school:manage_communication': ['SCHOOL_ADMIN', 'COORDINATOR'],
+  'school:view_access': ['SCHOOL_ADMIN', 'COORDINATOR'],
+  'school:manage_access': ['SCHOOL_ADMIN', 'COORDINATOR'],
   'family:book_appointments': ['PARENT', 'STUDENT'],
   'family:view': ['PARENT', 'STUDENT'],
 } as const satisfies Record<string, readonly Role[]>
