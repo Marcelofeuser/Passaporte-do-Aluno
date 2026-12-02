@@ -1,4 +1,3 @@
-import { get } from '@vercel/blob'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
@@ -8,12 +7,13 @@ import { can } from '@/lib/rbac'
 import { getFamilyStudents } from '@/lib/attendance-queries'
 import { teacherCanRecordAchievement } from '@/lib/achievement-queries'
 import { getAppContext, roleInSchool } from '@/lib/session'
+import { readStoredFile } from '@/lib/storage'
 
 const PATH_RE = /^schools\/([0-9a-f-]{36})\/(branding|students|achievements)\/[\w/.-]+$/i
 
 /**
- * Entrega arquivos privados do Blob a quem tem vínculo escolar, acesso familiar
- * ao aluno ou atribuição docente à turma. O caminho, por si só, não concede acesso.
+ * Entrega arquivos privados (Railway Storage Bucket / Volume) a quem tem vínculo escolar,
+ * acesso familiar ao aluno ou atribuição docente à turma. O caminho, por si só, não concede acesso.
  */
 export async function GET(request: NextRequest) {
   const pathname = request.nextUrl.searchParams.get('pathname') ?? ''
@@ -88,17 +88,14 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await get(pathname, {
-      access: 'private',
-      ifNoneMatch: request.headers.get('if-none-match') ?? undefined,
-    })
+    const result = await readStoredFile(pathname, request.headers.get('if-none-match') ?? undefined)
     if (!result) return new NextResponse('Not found', { status: 404 })
-    const cacheHeaders = { ETag: result.blob.etag, 'Cache-Control': 'private, no-cache' }
-    if (result.statusCode === 304) return new NextResponse(null, { status: 304, headers: cacheHeaders })
+    const cacheHeaders = { ETag: result.etag, 'Cache-Control': 'private, no-cache' }
+    if (result.status === 304) return new NextResponse(null, { status: 304, headers: cacheHeaders })
     return new NextResponse(result.stream, {
       headers: {
         ...cacheHeaders,
-        'Content-Type': result.blob.contentType,
+        'Content-Type': result.contentType,
         'Content-Disposition': 'inline',
         'X-Content-Type-Options': 'nosniff',
       },

@@ -4,16 +4,21 @@ import { db, pool } from '@/lib/db'
 import { recordAudit } from '@/lib/audit'
 import { logger } from '@/lib/logger'
 
+const railwayOrigin = process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+  : undefined
+
+const extraTrustedOrigins = (process.env.TRUSTED_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
+const authBaseUrl = process.env.BETTER_AUTH_URL ?? railwayOrigin
+
 export const auth = betterAuth({
   database: pool,
   plugins: [twoFactor({ issuer: 'Passaporte do Aluno', backupCodeOptions: { storeBackupCodes: 'encrypted' } })],
-  baseURL:
-    process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : process.env.V0_RUNTIME_URL),
+  baseURL: authBaseUrl,
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
@@ -72,25 +77,14 @@ export const auth = betterAuth({
       },
     },
   },
-  trustedOrigins: [
-    ...(process.env.NODE_ENV === 'development'
-      ? [
-          'http://localhost:3000',
-          ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
-          ...(process.env.V0_DEV_APP_URL ? [process.env.V0_DEV_APP_URL] : []),
-          ...(process.env.V0_BUILD_URL ? [process.env.V0_BUILD_URL] : []),
-          ...(process.env.V0_SANDBOX_URL ? [process.env.V0_SANDBOX_URL] : []),
-        ]
-      : []),
-    ...(process.env.NODE_ENV === 'production'
-      ? [
-          ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-          ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
-            ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
-            : []),
-        ]
-      : []),
-  ],
+  trustedOrigins: Array.from(
+    new Set([
+      ...(process.env.NODE_ENV === 'development' ? ['http://localhost:3000'] : []),
+      ...(authBaseUrl ? [authBaseUrl] : []),
+      ...(railwayOrigin ? [railwayOrigin] : []),
+      ...extraTrustedOrigins,
+    ]),
+  ),
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
@@ -100,16 +94,4 @@ export const auth = betterAuth({
     window: 60,
     max: 30,
   },
-  ...(process.env.NODE_ENV === 'development'
-    ? {
-        advanced: {
-          // Required by the cross-site v0 preview iframe. Without these
-          // attributes, login succeeds but the next request appears signed out.
-          defaultCookieAttributes: {
-            sameSite: 'none' as const,
-            secure: true,
-          },
-        },
-      }
-    : {}),
 })

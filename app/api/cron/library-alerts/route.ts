@@ -15,7 +15,7 @@ function authorized(request: Request) {
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-/** Disparo diário (Vercel Cron) dos avisos de vencimento e atraso de todas as escolas. */
+/** Disparo diário (Railway Cron) dos avisos de vencimento e atraso de todas as escolas. */
 export async function GET(request: Request) {
   if (!authorized(request)) return new Response('Unauthorized', { status: 401 })
 

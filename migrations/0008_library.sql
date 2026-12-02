@@ -1,4 +1,4 @@
--- Fase 8: Gestão de biblioteca e empréstimos. Execute no Neon/Postgres após as migrações anteriores.
+-- Fase 8: Gestão de biblioteca e empréstimos. Execute no PostgreSQL após as migrações anteriores.
 -- Todas as tabelas possuem school_id (isolamento multi-tenant). Script idempotente.
 
 ALTER TABLE school ADD COLUMN IF NOT EXISTS library_loan_days integer NOT NULL DEFAULT 14;
