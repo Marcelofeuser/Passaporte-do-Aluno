@@ -32,7 +32,7 @@ Configure `DATABASE_URL` e `BETTER_AUTH_SECRET` antes de iniciar. Sem `STORAGE_B
 
 ## Deploy no Railway
 
-1. Provisione o serviço **PostgreSQL** no Railway e vincule `DATABASE_URL` ao serviço web (a rede interna `*.railway.internal` é detectada automaticamente sem exigir SSL).
+1. Provisione o serviço **PostgreSQL** no Railway, vincule `DATABASE_URL` ao serviço web (a rede interna `*.railway.internal` é detectada automaticamente sem exigir SSL) e rode `pnpm db:migrate` (ou configure como *Pre-Deploy Command* no Railway) para aplicar as migrations `0008`–`0020` de forma idempotente.
 2. Configure **Railway Storage Bucket** (`STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`) ou anexe um **Railway Volume** definindo `STORAGE_DIR`.
 3. Defina `BETTER_AUTH_SECRET`, `CRON_SECRET`, `AI_API_KEY` (Gemini API) e, se usar domínio próprio, `BETTER_AUTH_URL`.
 4. O arquivo `railway.json` configura o build standalone (`pnpm build:railway`), o start (`pnpm start:railway`) e o healthcheck em `/api/health`.
