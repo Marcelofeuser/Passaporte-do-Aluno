@@ -1,10 +1,12 @@
-import Link from 'next/link'
 import { ActionForm } from '@/components/school/action-form'
+import { PassportTimeline } from '@/components/school/passport-timeline'
 import { Card, EmptyState } from '@/components/ui/card'
 import { Field, Select } from '@/components/ui/field'
+import type { PassportPeriod } from '@/lib/student-passport-queries'
 import type { ActionState } from '@/lib/validation'
 
 export type PassportAction = (state: ActionState, formData: FormData) => Promise<ActionState>
+export type { PassportPeriod }
 
 const correctionSupportHref =
   'mailto:suporte@passaportedoaluno.com' +
@@ -19,25 +21,6 @@ const correctionSupportHref =
       'Motivo e comprovação do erro:\n' +
       'Declaração assinada pelo diretor atual da instituição que realizou o lançamento e autenticada pelo GOV.br: anexada.\n',
   )
-
-export type PassportRecord = {
-  id: string
-  dateLabel: string
-  category: string
-  title: string
-  summary?: string | null
-  href?: string | null
-  hrefLabel?: string
-}
-
-export type PassportPeriod = {
-  id: string
-  schoolName: string
-  startsOnLabel: string
-  endsOnLabel?: string | null
-  current: boolean
-  records: PassportRecord[]
-}
 
 export type TransferSchoolOption = {
   id: string
@@ -65,15 +48,15 @@ export function StudentPassportSection({
     <section className="flex flex-col gap-4">
       <Card
         title="Passaporte escolar"
-        description="Histórico organizado por instituição. Cada escola mantém controle apenas sobre o período em que o aluno esteve sob sua responsabilidade."
+        description="Histórico organizado por instituição, ano letivo, bimestre e disciplina. Cada escola mantém controle apenas sobre o período em que o aluno esteve sob sua responsabilidade."
       >
         <div className="flex flex-col gap-3 p-4">
           <p
             role="status"
             className={
               isCurrentSchool
-                ? 'rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-secondary-foreground'
-                : 'rounded-lg bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground'
+                ? 'rounded-xl bg-secondary px-3 py-2 text-sm font-semibold text-secondary-foreground'
+                : 'rounded-xl bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground'
             }
           >
             {isCurrentSchool
@@ -81,7 +64,7 @@ export function StudentPassportSection({
               : 'Este é um período anterior. Os registros da sua escola são somente para leitura.'}
           </p>
           {transferPending ? (
-            <div className="flex flex-col items-start gap-3 rounded-lg border border-border p-3">
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-3">
               <p role="status" className="text-sm text-muted-foreground">
                 Transferência aguardando confirmação da escola {transferPending.destination}.
               </p>
@@ -129,62 +112,19 @@ export function StudentPassportSection({
         </div>
       </Card>
 
-      <Card
-        title="Histórico por escola"
-        description="Os documentos e registros permanecem vinculados à instituição que os criou."
-      >
-        {periods.length === 0 ? (
+      {periods.length === 0 ? (
+        <Card
+          title="Jornada escolar"
+          description="Os documentos e registros permanecem vinculados à instituição que os criou."
+        >
           <EmptyState
             title="Histórico ainda não disponível"
             description="Os períodos escolares aparecerão aqui quando o passaporte estiver vinculado."
           />
-        ) : (
-          <ol className="flex flex-col divide-y divide-border">
-            {periods.map((period) => (
-              <li key={period.id} className="flex flex-col gap-3 p-4">
-                <header className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-col gap-1">
-                    <h3 className="font-bold">{period.schoolName}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {period.startsOnLabel} – {period.endsOnLabel ?? (period.current ? 'Atual' : 'Período encerrado')}
-                    </p>
-                  </div>
-                  <span
-                    className={
-                      period.current
-                        ? 'rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground'
-                        : 'rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground'
-                    }
-                  >
-                    {period.current ? 'Período atual' : 'Somente leitura'}
-                  </span>
-                </header>
-
-                {period.records.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Nenhum registro neste período.</p>
-                ) : (
-                  <ol className="flex flex-col gap-3 border-l border-border pl-4">
-                    {period.records.map((record) => (
-                      <li key={record.id} className="flex flex-col gap-1">
-                        <p className="text-xs font-semibold text-muted-foreground">
-                          {record.dateLabel} · {record.category}
-                        </p>
-                        <h4 className="font-semibold">{record.title}</h4>
-                        {record.summary ? <p className="text-sm leading-relaxed text-muted-foreground">{record.summary}</p> : null}
-                        {record.href ? (
-                          <Link href={record.href} className="text-sm font-semibold text-primary hover:underline">
-                            {record.hrefLabel ?? 'Abrir documento'}
-                          </Link>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <PassportTimeline periods={periods} />
+      )}
 
       <Card
         title="Como solicitar correção de um registro antigo"
