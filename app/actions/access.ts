@@ -43,6 +43,7 @@ export async function createAccessDevice(_prev: ActionState, formData: FormData)
       metadata: { name: parsed.data.name },
     })
     revalidatePath('/school/access')
+    revalidatePath('/school/passport')
     return { ok: true, message: `Dispositivo criado. Guarde esta chave — ela não será exibida novamente: ${deviceKey}` }
   })
 }
@@ -66,6 +67,7 @@ export async function revokeAccessDevice(_prev: ActionState, formData: FormData)
       metadata: {},
     })
     revalidatePath('/school/access')
+    revalidatePath('/school/passport')
     return { ok: true, message: 'Dispositivo revogado.' }
   })
 }
