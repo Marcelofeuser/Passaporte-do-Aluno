@@ -17,6 +17,7 @@ const KIND_TONE: Record<string, string> = {
   EXAM: 'bg-destructive/10 text-destructive',
   ASSIGNMENT: 'bg-accent text-accent-foreground',
   EVENT: 'bg-secondary text-secondary-foreground',
+  HOLIDAY: 'bg-primary/10 text-primary',
 }
 
 function isView(value: unknown): value is View {
@@ -111,7 +112,7 @@ export default async function FamilyAgendaPage({
 
   return (
     <>
-      <PageTitle title="Agenda escolar" description="Eventos, provas e trabalhos da escola e das turmas." />
+      <PageTitle title="Agenda escolar" description="Feriados nacionais, eventos, provas e trabalhos da escola e das turmas." />
 
       {students.length > 1 ? (
         <nav aria-label="Escolher aluno" className="flex flex-wrap gap-2">
@@ -157,7 +158,7 @@ export default async function FamilyAgendaPage({
         </div>
 
         {entries.length === 0 ? (
-          <EmptyState title="Agenda vazia" description="Nenhum evento, prova ou trabalho neste período." />
+          <EmptyState title="Agenda vazia" description="Nenhum evento, feriado, prova ou trabalho neste período." />
         ) : (
           <ul className="divide-y divide-border border-t border-border">
             {[...byDay.entries()].map(([day, list]) => (
@@ -168,8 +169,8 @@ export default async function FamilyAgendaPage({
                 <ul className="divide-y divide-border">
                   {list.map((entry) => (
                     <li key={entry.id} className="flex items-start gap-3 px-4 py-3">
-                      <span className="w-14 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
-                        {fmt({ hour: '2-digit', minute: '2-digit' }).format(entry.startsAt)}
+                      <span className="w-16 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                        {entry.allDay ? 'Dia todo' : fmt({ hour: '2-digit', minute: '2-digit' }).format(entry.startsAt)}
                       </span>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex flex-wrap items-center gap-2">
@@ -177,7 +178,7 @@ export default async function FamilyAgendaPage({
                           <span
                             className={cn(
                               'rounded-full px-2 py-0.5 text-xs font-bold',
-                              KIND_TONE[entry.source === 'SCHOOL_EVENT' ? entry.kind : 'EVENT'],
+                              KIND_TONE[entry.kind] ?? KIND_TONE.EVENT,
                             )}
                           >
                             {entry.kindLabel}

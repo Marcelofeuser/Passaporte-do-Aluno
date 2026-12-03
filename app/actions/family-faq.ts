@@ -8,6 +8,8 @@ import { db } from '@/lib/db'
 import { calendarEvent, bookLoan, schoolClass } from '@/lib/db/schema'
 import { getFamilyStudents, getCurrentEnrollments } from '@/lib/attendance-queries'
 import { buildPedagogyReport } from '@/lib/ai/pedagogy'
+import { getBrazilHolidaysInRange, holidayNoonDate } from '@/lib/brazil-holidays'
+import { calendarDate, localDate } from '@/lib/calendar'
 import { formatScore } from '@/lib/grades'
 import { formatRate } from '@/lib/attendance'
 
@@ -32,17 +34,28 @@ export async function askFamilyFaq(_prev: FaqState | null, formData: FormData): 
 
     switch (topic) {
       case 'calendario': {
+        const from = new Date(Date.now() - 86_400_000)
+        const horizon = new Date(Date.now() + 90 * 86_400_000)
         const events = await db
           .select({ title: calendarEvent.title, startsAt: calendarEvent.startsAt, location: calendarEvent.location })
           .from(calendarEvent)
-          .where(and(eq(calendarEvent.schoolId, schoolId), isNull(calendarEvent.deletedAt), gte(calendarEvent.startsAt, new Date(Date.now() - 86_400_000))))
+          .where(and(eq(calendarEvent.schoolId, schoolId), isNull(calendarEvent.deletedAt), gte(calendarEvent.startsAt, from)))
           .orderBy(calendarEvent.startsAt)
           .limit(5)
-        if (events.length === 0) return { ok: true, answer: 'Não há eventos próximos no calendário da escola.' }
-        const list = events
-          .map((e) => `• ${e.startsAt.toLocaleDateString('pt-BR')} — ${e.title}${e.location ? ` (${e.location})` : ''}`)
+        const existingKeys = new Set(
+          events.map((e) => `${localDate(e.startsAt)}::${e.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()}`),
+        )
+        const holidays = getBrazilHolidaysInRange(new Date(), horizon)
+          .filter((h) => !existingKeys.has(`${h.date}::${h.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()}`))
+          .map((h) => ({ title: `${h.name} (Feriado nacional)`, startsAt: holidayNoonDate(h.date), location: null as string | null }))
+        const combined = [...events, ...holidays]
+          .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+          .slice(0, 6)
+        if (combined.length === 0) return { ok: true, answer: 'Não há eventos ou feriados próximos no calendário da escola.' }
+        const list = combined
+          .map((e) => `• ${calendarDate(e.startsAt)} — ${e.title}${e.location ? ` (${e.location})` : ''}`)
           .join('\n')
-        return { ok: true, answer: `Próximos eventos da escola:\n${list}\n\nVeja a agenda completa em “Agenda”.` }
+        return { ok: true, answer: `Próximos eventos e feriados:\n${list}\n\nVeja a agenda completa em “Agenda”.` }
       }
 
       case 'boletim': {
