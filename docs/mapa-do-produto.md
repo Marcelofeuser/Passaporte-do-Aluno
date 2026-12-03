@@ -4,22 +4,22 @@ Documento de referência da plataforma **Passaporte do Aluno** (`Marcelofeuser/P
 
 ---
 
-## 1. Visão Geral da Arquitetura (100% Railway)
+## 1. Visão Geral da Arquitetura (Vercel + Neon PostgreSQL)
 
 ```mermaid
 flowchart LR
-  User["Browser / Mobile\n(Escola · Professor · Família · Aluno)"] --> Next["Next.js 16 (App Router · Standalone)\nRailway Web Service"]
+  User["Browser / Mobile\n(Escola · Professor · Família · Aluno)"] --> Next["Next.js 16 (App Router)\nVercel Production"]
   Next --> Auth["Better Auth + 2FA/TOTP\n(lib/auth.ts)"]
-  Next --> PG["Railway PostgreSQL\n(Drizzle ORM · lib/db)"]
-  Next --> S3["Railway Storage Bucket (S3)\nou Railway Volume\n(lib/storage.ts)"]
+  Next --> PG["Neon PostgreSQL\n(Drizzle ORM · lib/db)"]
+  Next --> Blob["Vercel Blob (Privado)\n(lib/storage.ts)"]
   Next --> Gemini["Gemini API\n(AI_API_KEY · lib/ai/insights.ts)"]
-  Cron["Railway Cron Jobs\n(CRON_SECRET)"] --> Next
+  Cron["Vercel Cron Jobs\n(vercel.json · CRON_SECRET)"] --> Next
   Gate["Catraca / Portaria NFC & Facial"] -->|"POST /api/access/webhook"| Next
 ```
 
-- **Stack:** Next.js 16 (App Router, `output: 'standalone'`), React 19, TypeScript, Tailwind CSS 4, Drizzle ORM, `pg`, Better Auth (com 2FA/TOTP), `@aws-sdk/client-s3`, `qrcode`.
-- **Infraestrutura:** 100% Railway (Web Service + PostgreSQL + Storage Bucket S3 ou Volume + Cron Jobs), zero dependências de Vercel, Neon, Supabase ou Lovable.
-- **Healthcheck:** `GET /api/health` (valida conectividade com `SELECT 1` no PostgreSQL).
+- **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Drizzle ORM, `pg`, Better Auth (com 2FA/TOTP), `@vercel/blob`, `qrcode`.
+- **Infraestrutura:** **Vercel** (App Next.js + Vercel Blob privado + Vercel Cron) + **Neon** (PostgreSQL serverless).
+- **Healthcheck:** `GET /api/health` (valida conectividade com `SELECT 1` no Neon PostgreSQL).
 - **IA Pedagógica:** Gemini API (`AI_API_KEY` + `AI_MODEL=gemini-2.5-flash`) com fallback determinístico automático quando a chave não está definida.
 
 ---
