@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Award, Bell, BookOpen, Building2, CalendarDays, HeartHandshake, Home, School, ScrollText, UserRound, Users } from 'lucide-react'
+import { Award, Bell, BookOpen, Building2, CalendarDays, FileText, HeartHandshake, Home, School, ScrollText, UserRound, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { NavItem } from '@/lib/navigation'
 
@@ -18,6 +18,7 @@ const ICONS = {
   library: BookOpen,
   calendar: CalendarDays,
   trophy: Award,
+  file: FileText,
 }
 
 function isActive(pathname: string, href: string) {

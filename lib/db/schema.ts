@@ -815,3 +815,50 @@ export const passportVerification = pgTable(
   },
   (t) => [index('passport_verification_school_time').on(t.schoolId, t.occurredAt)],
 )
+
+/* ---------- Agenda escolar: eventos, provas e trabalhos (PR #11) ---------- */
+
+export const schoolEvent = pgTable('school_event', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  schoolId: uuid('school_id').notNull(),
+  classId: uuid('class_id'),
+  subjectId: uuid('subject_id'),
+  kind: text('kind').notNull().default('EVENT'), // EVENT | EXAM | ASSIGNMENT
+  title: text('title').notNull(),
+  description: text('description'),
+  startsAt: timestamp('starts_at', tz).notNull(),
+  location: text('location'),
+  createdBy: text('created_by'),
+  createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', tz),
+})
+
+/* ---------- Documentos e Declarações Escolares (PR #15) ---------- */
+
+export const DOCUMENT_TYPES = {
+  ENROLLMENT_DECLARATION: 'Declaração de matrícula',
+  ATTENDANCE_PROOF: 'Comprovante de frequência',
+  PARTIAL_TRANSCRIPT: 'Histórico parcial',
+} as const
+export type DocumentType = keyof typeof DOCUMENT_TYPES
+
+export const issuedDocument = pgTable(
+  'issued_document',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    studentId: uuid('student_id').notNull(),
+    docType: text('doc_type').notNull(),
+    verificationCode: text('verification_code').notNull().unique(),
+    /** Snapshot dos dados no momento da emissão (não muda se os dados mudarem depois). */
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    issuedBy: text('issued_by'),
+    revokedAt: timestamp('revoked_at', tz),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    index('issued_document_school_time').on(t.schoolId, t.createdAt),
+    index('issued_document_student').on(t.studentId),
+  ],
+)
