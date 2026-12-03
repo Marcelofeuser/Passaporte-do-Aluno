@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { Inbox } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function Card({
@@ -16,7 +16,7 @@ export function Card({
   return (
     <section
       className={cn(
-        'animate-rise rounded-3xl border border-border bg-card text-card-foreground shadow-soft',
+        'rounded-xl border border-border bg-card text-card-foreground shadow-soft',
         className,
       )}
       {...props}
@@ -37,11 +37,11 @@ export function CardHeader({
   action?: React.ReactNode
 }) {
   return (
-    <header className="flex items-start justify-between gap-3 border-b border-dashed border-border p-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold text-balance">{title}</h2>
+    <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-base font-semibold tracking-tight text-balance">{title}</h2>
         {description ? (
-          <p className="leading-relaxed text-muted-foreground text-pretty">{description}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
         ) : null}
       </div>
       {action}
@@ -51,14 +51,12 @@ export function CardHeader({
 
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-      <div className="relative mb-2 flex size-20 items-center justify-center">
-        <span className="absolute inset-0 rotate-6 rounded-[2rem] bg-sun/50" aria-hidden="true" />
-        <span className="absolute inset-2 -rotate-6 rounded-[1.6rem] bg-sky/50" aria-hidden="true" />
-        <Sparkles className="relative size-8 text-primary" aria-hidden="true" />
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+      <div className="mb-1 flex size-11 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
+        <Inbox className="size-5" aria-hidden="true" />
       </div>
-      <p className="font-display text-lg font-bold">{title}</p>
-      <p className="max-w-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
     </div>
   )
 }
@@ -67,7 +65,7 @@ export function RoleStamp({ children, className }: { children: React.ReactNode; 
   return (
     <span
       className={cn(
-        'inline-flex w-fit -rotate-3 items-center rounded-lg border-2 border-dashed border-accent bg-coral/15 px-2.5 py-0.5 font-mono text-xs font-bold tracking-wider text-accent-foreground uppercase',
+        'inline-flex w-fit items-center rounded-md border border-primary/20 bg-primary/8 px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-primary uppercase',
         className,
       )}
     >
@@ -78,10 +76,10 @@ export function RoleStamp({ children, className }: { children: React.ReactNode; 
 
 export function PageTitle({ title, description }: { title: string; description?: string }) {
   return (
-    <div className="flex animate-rise flex-col gap-1.5">
-      <h1 className="text-3xl font-extrabold tracking-tight text-balance">{title}</h1>
+    <div className="flex flex-col gap-1">
+      <h1 className="text-2xl font-bold tracking-tight text-balance">{title}</h1>
       {description ? (
-        <p className="text-lg leading-relaxed text-muted-foreground text-pretty">{description}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
       ) : null}
     </div>
   )
