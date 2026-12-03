@@ -4,41 +4,40 @@ Plataforma escolar para acompanhar toda a jornada do aluno, conectando escolas, 
 
 ## Áreas do produto
 
-- **Escola:** estudantes, turmas, matrículas, transferências entre escolas, frequência, notas, passaporte de conquistas, biblioteca, calendário, atendimentos, ocorrências, professores, disciplinas e anos letivos.
-- **Família e Aluno:** passaporte de conquistas (com timeline, filtros e impressão em PDF), agenda, atendimentos e biblioteca.
+- **Escola:** dashboard executivo, estudantes, turmas, matrículas, transferências entre escolas, frequência, notas, passaporte de conquistas, carteirinha QR Code, portaria NFC/facial, mural de avisos, documentos com autenticidade, assistente pedagógico com IA (Gemini), relatórios CSV/PDF, biblioteca, calendário, atendimentos, ocorrências, professores, disciplinas e anos letivos.
+- **Família e Aluno:** painel consolidado, passaporte QR Code, conquistas (timeline, filtros e PDF), boletim, histórico, documentos, agenda, atendimentos, biblioteca, acessos e assistente FAQ.
 - **Administração:** gestão de escolas, auditoria imutável e segurança reforçada (2FA/TOTP).
 
-## Tecnologias (100% Railway)
+## Tecnologias (Vercel + Neon)
 
-- **Aplicação:** Next.js 16 (App Router, `output: 'standalone'`) e React 19
+- **Aplicação:** Next.js 16 (App Router) e React 19 hospedados na **Vercel**
 - **Interface:** TypeScript e Tailwind CSS 4
 - **Autenticação:** Better Auth (com plugin 2FA/TOTP)
-- **Banco de dados:** Railway PostgreSQL com Drizzle ORM (`lib/db/schema.ts` e migrações em `migrations/`)
-- **Arquivos privados:** Railway Storage Bucket (S3 via `@aws-sdk/client-s3`) ou Railway Volume
-- **Rotinas agendadas:** Railway Cron Jobs protegidos por `CRON_SECRET`
-- **IA pedagógica:** Gemini API (`AI_API_KEY`)
+- **Banco de dados:** **Neon PostgreSQL** com Drizzle ORM (`lib/db/schema.ts` e migrações `0001`–`0020` em `migrations/`)
+- **Arquivos privados:** **Vercel Blob** (`@vercel/blob`, com fallback local em `.storage/` no dev)
+- **Rotinas agendadas:** **Vercel Cron** (`vercel.json`) protegidos por `CRON_SECRET`
+- **IA pedagógica:** **Gemini API** (`AI_API_KEY`)
 
 ## Desenvolvimento local
 
-Requer Node.js compatível com Next.js 16 e `pnpm`.
+Requer Node.js 22+ e `pnpm`.
 
 ```bash
 pnpm install
 cp .env.example .env.local
+pnpm db:migrate
 pnpm dev
 ```
 
-Configure `DATABASE_URL` e `BETTER_AUTH_SECRET` antes de iniciar. Sem `STORAGE_BUCKET` configurado, os uploads privados são gravados localmente em `.storage/` (ou no diretório definido em `STORAGE_DIR` / `RAILWAY_VOLUME_MOUNT_PATH`).
+Configure `DATABASE_URL` (Neon) e `BETTER_AUTH_SECRET` antes de iniciar.
 
-## Deploy no Railway
+## Deploy na Vercel + Neon
 
-1. Provisione o serviço **PostgreSQL** no Railway, vincule `DATABASE_URL` ao serviço web (a rede interna `*.railway.internal` é detectada automaticamente sem exigir SSL) e rode `pnpm db:migrate` (ou configure como *Pre-Deploy Command* no Railway) para aplicar as migrations `0008`–`0020` de forma idempotente.
-2. Configure **Railway Storage Bucket** (`STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`) ou anexe um **Railway Volume** definindo `STORAGE_DIR`.
-3. Defina `BETTER_AUTH_SECRET`, `CRON_SECRET`, `AI_API_KEY` (Gemini API) e, se usar domínio próprio, `BETTER_AUTH_URL`.
-4. O arquivo `railway.json` configura o build standalone (`pnpm build:railway`), o start (`pnpm start:railway`) e o healthcheck em `/api/health`.
-5. Configure dois **Railway Cron Jobs** autenticados com `Authorization: Bearer $CRON_SECRET`:
-   - `GET /api/cron/library-alerts` (`0 10 * * *`)
-   - `GET /api/cron/calendar-alerts` (`0 11 * * *`)
+1. Crie o projeto na **Vercel** importando `Marcelofeuser/Passaporte-do-Aluno` (branch `main`).
+2. Conecte o banco **Neon PostgreSQL** definindo `DATABASE_URL` (use a URL `-pooler` com `sslmode=require`) e execute `pnpm db:migrate` para garantir que todas as migrations (`0001`–`0020`) estejam aplicadas.
+3. Ative o **Vercel Blob** na aba *Storage* (gera `BLOB_READ_WRITE_TOKEN` automaticamente).
+4. Configure `BETTER_AUTH_SECRET`, `CRON_SECRET`, `AI_API_KEY` (Gemini API) e, se usar domínio próprio, `BETTER_AUTH_URL`.
+5. O arquivo `vercel.json` agenda automaticamente os dois crons diários (`/api/cron/library-alerts` e `/api/cron/calendar-alerts`).
 
 ## Verificações
 

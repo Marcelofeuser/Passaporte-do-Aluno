@@ -4,8 +4,12 @@ import { db, pool } from '@/lib/db'
 import { recordAudit } from '@/lib/audit'
 import { logger } from '@/lib/logger'
 
-const railwayOrigin = process.env.RAILWAY_PUBLIC_DOMAIN
-  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+const vercelProdOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : undefined
+
+const vercelPreviewOrigin = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
   : undefined
 
 const extraTrustedOrigins = (process.env.TRUSTED_ORIGINS ?? '')
@@ -13,7 +17,7 @@ const extraTrustedOrigins = (process.env.TRUSTED_ORIGINS ?? '')
   .map((origin) => origin.trim())
   .filter(Boolean)
 
-const authBaseUrl = process.env.BETTER_AUTH_URL ?? railwayOrigin
+const authBaseUrl = process.env.BETTER_AUTH_URL ?? vercelProdOrigin ?? vercelPreviewOrigin
 
 export const auth = betterAuth({
   database: pool,
@@ -81,7 +85,8 @@ export const auth = betterAuth({
     new Set([
       ...(process.env.NODE_ENV === 'development' ? ['http://localhost:3000'] : []),
       ...(authBaseUrl ? [authBaseUrl] : []),
-      ...(railwayOrigin ? [railwayOrigin] : []),
+      ...(vercelProdOrigin ? [vercelProdOrigin] : []),
+      ...(vercelPreviewOrigin ? [vercelPreviewOrigin] : []),
       ...extraTrustedOrigins,
     ]),
   ),

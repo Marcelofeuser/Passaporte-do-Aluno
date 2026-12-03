@@ -12,7 +12,7 @@ import { readStoredFile } from '@/lib/storage'
 const PATH_RE = /^schools\/([0-9a-f-]{36})\/(branding|students|achievements)\/[\w/.-]+$/i
 
 /**
- * Entrega arquivos privados (Railway Storage Bucket / Volume) a quem tem vínculo escolar,
+ * Entrega arquivos privados (Vercel Blob / armazenamento local no dev) a quem tem vínculo escolar,
  * acesso familiar ao aluno ou atribuição docente à turma. O caminho, por si só, não concede acesso.
  */
 export async function GET(request: NextRequest) {

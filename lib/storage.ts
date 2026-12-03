@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs'
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { del, get, put } from '@vercel/blob'
 import { logger } from '@/lib/logger'
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
@@ -29,56 +29,12 @@ export type StoredFileResult =
   | { status: 304; etag: string }
   | { status: 200; stream: ReadableStream<Uint8Array>; contentType: string; etag: string }
 
-interface S3Config {
-  bucket: string
-  endpoint?: string
-  region: string
-  accessKeyId: string
-  secretAccessKey: string
-}
-
-let cachedS3Client: S3Client | null = null
-let cachedS3Key: string | null = null
-
-function getS3Config(): S3Config | null {
-  const bucket = process.env.STORAGE_BUCKET || process.env.S3_BUCKET || process.env.BUCKET
-  const accessKeyId =
-    process.env.STORAGE_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY_ID || process.env.ACCESS_KEY_ID
-  const secretAccessKey =
-    process.env.STORAGE_SECRET_ACCESS_KEY || process.env.S3_SECRET_ACCESS_KEY || process.env.SECRET_ACCESS_KEY
-  if (!bucket || !accessKeyId || !secretAccessKey) return null
-
-  return {
-    bucket,
-    endpoint: process.env.STORAGE_ENDPOINT || process.env.S3_ENDPOINT || process.env.ENDPOINT || undefined,
-    region: process.env.STORAGE_REGION || process.env.S3_REGION || process.env.REGION || 'auto',
-    accessKeyId,
-    secretAccessKey,
-  }
-}
-
-function getS3Client(config: S3Config) {
-  const key = `${config.bucket}|${config.endpoint ?? ''}|${config.region}|${config.accessKeyId}`
-  if (!cachedS3Client || cachedS3Key !== key) {
-    cachedS3Client = new S3Client({
-      region: config.region,
-      endpoint: config.endpoint,
-      forcePathStyle: Boolean(config.endpoint),
-      credentials: {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      },
-    })
-    cachedS3Key = key
-  }
-  return cachedS3Client
+function hasVercelBlob() {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim())
 }
 
 function getLocalStorageRoot() {
-  return path.resolve(
-    /* turbopackIgnore: true */
-    process.env.STORAGE_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(process.cwd(), '.storage'),
-  )
+  return path.resolve(/* turbopackIgnore: true */ process.env.STORAGE_DIR || path.join(process.cwd(), '.storage'))
 }
 
 function resolveLocalFilePath(pathname: string) {
@@ -102,7 +58,7 @@ export function getUploadedFile(formData: FormData, field: string): File | null 
 
 /**
  * Valida e grava um arquivo privado sob `schools/<schoolId>/<folder>/`
- * usando Railway Storage Bucket (S3) quando configurado ou Railway Volume/disco local.
+ * usando Vercel Blob privado (produção) ou diretório local (desenvolvimento sem token).
  * O prefixo da escola é o que a rota de download usa para autorizar o acesso.
  */
 export async function storeSchoolFile(
@@ -114,64 +70,40 @@ export async function storeSchoolFile(
     throw new UploadError(`Arquivo muito grande (máx. ${Math.round(opts.maxBytes / 1024 / 1024)} MB).`)
   }
   const pathname = `schools/${opts.schoolId}/${opts.folder}/${crypto.randomUUID()}.${EXT[file.type]}`
-  const buffer = Buffer.from(await file.arrayBuffer())
 
-  const s3 = getS3Config()
-  if (s3) {
-    const client = getS3Client(s3)
-    await client.send(
-      new PutObjectCommand({
-        Bucket: s3.bucket,
-        Key: pathname,
-        Body: buffer,
-        ContentType: file.type,
-      }),
-    )
-  } else {
-    const targetPath = resolveLocalFilePath(pathname)
-    await mkdir(path.dirname(targetPath), { recursive: true })
-    await writeFile(targetPath, buffer)
+  if (hasVercelBlob()) {
+    const blob = await put(pathname, file, { access: 'private', contentType: file.type })
+    return { pathname: blob.pathname, contentType: file.type, size: file.size }
   }
 
+  const buffer = Buffer.from(await file.arrayBuffer())
+  const targetPath = resolveLocalFilePath(pathname)
+  await mkdir(path.dirname(targetPath), { recursive: true })
+  await writeFile(targetPath, buffer)
   return { pathname, contentType: file.type, size: file.size }
 }
 
 /**
- * Lê um arquivo privado do Railway Storage Bucket (S3) ou do Railway Volume/disco local.
+ * Lê um arquivo privado do Vercel Blob (produção) ou do disco local (dev).
  */
 export async function readStoredFile(
   pathname: string,
   ifNoneMatch?: string,
 ): Promise<StoredFileResult | null> {
-  const s3 = getS3Config()
-  if (s3) {
-    const client = getS3Client(s3)
-    try {
-      const response = await client.send(
-        new GetObjectCommand({
-          Bucket: s3.bucket,
-          Key: pathname,
-          ...(ifNoneMatch ? { IfNoneMatch: ifNoneMatch } : {}),
-        }),
-      )
-      if (!response.Body) return null
-      const etag = response.ETag ?? `"${pathname}"`
-      const stream = response.Body.transformToWebStream() as ReadableStream<Uint8Array>
-      return {
-        status: 200,
-        stream,
-        contentType: response.ContentType || guessContentType(pathname),
-        etag,
-      }
-    } catch (error) {
-      const err = error as { name?: string; $metadata?: { httpStatusCode?: number } }
-      if (err.$metadata?.httpStatusCode === 304) {
-        return { status: 304, etag: ifNoneMatch ?? '' }
-      }
-      if (err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
-        return null
-      }
-      throw error
+  if (hasVercelBlob()) {
+    const result = await get(pathname, {
+      access: 'private',
+      ifNoneMatch,
+    })
+    if (!result) return null
+    if (result.statusCode === 304) {
+      return { status: 304, etag: result.blob.etag }
+    }
+    return {
+      status: 200,
+      stream: result.stream,
+      contentType: result.blob.contentType || guessContentType(pathname),
+      etag: result.blob.etag,
     }
   }
 
@@ -202,10 +134,8 @@ export async function readStoredFile(
 export async function removeStoredFile(pathname: string | null | undefined) {
   if (!pathname) return
   try {
-    const s3 = getS3Config()
-    if (s3) {
-      const client = getS3Client(s3)
-      await client.send(new DeleteObjectCommand({ Bucket: s3.bucket, Key: pathname }))
+    if (hasVercelBlob()) {
+      await del(pathname)
     } else {
       const targetPath = resolveLocalFilePath(pathname)
       await rm(targetPath, { force: true })

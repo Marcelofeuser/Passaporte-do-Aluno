@@ -2,7 +2,7 @@ import { buildPedagogyReport, type PedagogyReport, type StudentInsight } from '@
 import { GRADE_STATUS_LABEL } from '@/lib/grades'
 
 /* Camada LLM opcional (Gemini API): ativa automaticamente quando AI_API_KEY estiver
-   configurada no Railway; caso contrário, todo texto sai do gerador determinístico. */
+   configurada na Vercel; caso contrário, todo texto sai do gerador determinístico. */
 
 const DEFAULT_AI_MODEL = 'gemini-2.5-flash'
 
