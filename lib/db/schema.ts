@@ -235,6 +235,10 @@ export const student = pgTable(
     phone: text('phone'),
     ...address(),
     notes: text('notes'),
+    /* Passaporte Educacional (QR de validação): token único e estado da carteirinha. */
+    passportToken: text('passport_token').unique(),
+    passportActive: boolean('passport_active').notNull().default(true),
+    passportUpdatedAt: timestamp('passport_updated_at', tz).notNull().defaultNow(),
     createdAt: timestamp('created_at', tz).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', tz),
@@ -708,5 +712,153 @@ export const studentAchievement = pgTable(
   (t) => [
     index('idx_student_achievement_student_date').on(t.schoolId, t.studentId, t.achievedOn.desc(), t.createdAt.desc()),
     index('idx_student_achievement_passport_date').on(t.passportId, t.achievedOn.desc(), t.createdAt.desc()),
+  ],
+)
+
+/* ---------- Comunicação e mural de avisos (PR #9) ---------- */
+
+export const schoolAnnouncement = pgTable('school_announcement', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  schoolId: uuid('school_id').notNull(),
+  classId: uuid('class_id'),
+  authorId: text('author_id').notNull(),
+  title: text('title').notNull(),
+  content: text('content').notNull(),
+  priority: text('priority').notNull().default('NORMAL'),
+  createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', tz),
+})
+
+export const announcementRead = pgTable(
+  'announcement_read',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    announcementId: uuid('announcement_id').notNull(),
+    userId: text('user_id').notNull(),
+    readAt: timestamp('read_at', tz).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('announcement_read_uniq').on(t.announcementId, t.userId)],
+)
+
+/* ---------- Portaria e controle de acesso (PR #12) ---------- */
+
+export const ACCESS_METHODS = { NFC: 'NFC', FACIAL: 'FACIAL', MANUAL: 'MANUAL' } as const
+export type AccessMethod = keyof typeof ACCESS_METHODS
+
+export const ACCESS_TYPES = { ENTRY: 'ENTRADA', EXIT: 'SAIDA' } as const
+export type AccessType = keyof typeof ACCESS_TYPES
+
+export const accessDevice = pgTable('access_device', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  schoolId: uuid('school_id').notNull(),
+  name: text('name').notNull(),
+  deviceKeyHash: text('device_key_hash').notNull().unique(),
+  location: text('location'),
+  isActive: boolean('is_active').notNull().default(true),
+  lastSeenAt: timestamp('last_seen_at', tz),
+  createdBy: text('created_by'),
+  createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', tz),
+})
+
+export const studentCredential = pgTable(
+  'student_credential',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    studentId: uuid('student_id').notNull().unique(),
+    nfcCardUid: text('nfc_card_uid'),
+    facialProfileId: text('facial_profile_id'),
+    isActive: boolean('is_active').notNull().default(true),
+    consentAt: timestamp('consent_at', tz),
+    updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('student_credential_nfc_uniq').on(t.nfcCardUid),
+    uniqueIndex('student_credential_facial_uniq').on(t.facialProfileId),
+  ],
+)
+
+export const studentAccessLog = pgTable(
+  'student_access_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    studentId: uuid('student_id').notNull(),
+    deviceId: uuid('device_id'),
+    method: text('method').notNull(),
+    type: text('type').notNull(),
+    occurredAt: timestamp('occurred_at', tz).notNull().defaultNow(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    index('student_access_log_school_time').on(t.schoolId, t.occurredAt),
+    index('student_access_log_student_time').on(t.studentId, t.occurredAt),
+  ],
+)
+
+/* ---------- Passaporte Educacional · Validação por QR (PR #14) ---------- */
+
+export const passportVerification = pgTable(
+  'passport_verification',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    studentId: uuid('student_id').notNull(),
+    verifierUserId: text('verifier_user_id').notNull(),
+    status: text('status').notNull(), // 'VALID' | 'REVOKED'
+    occurredAt: timestamp('occurred_at', tz).notNull().defaultNow(),
+  },
+  (t) => [index('passport_verification_school_time').on(t.schoolId, t.occurredAt)],
+)
+
+/* ---------- Agenda escolar: eventos, provas e trabalhos (PR #11) ---------- */
+
+export const schoolEvent = pgTable('school_event', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  schoolId: uuid('school_id').notNull(),
+  classId: uuid('class_id'),
+  subjectId: uuid('subject_id'),
+  kind: text('kind').notNull().default('EVENT'), // EVENT | EXAM | ASSIGNMENT
+  title: text('title').notNull(),
+  description: text('description'),
+  startsAt: timestamp('starts_at', tz).notNull(),
+  location: text('location'),
+  createdBy: text('created_by'),
+  createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', tz),
+})
+
+/* ---------- Documentos e Declarações Escolares (PR #15) ---------- */
+
+export const DOCUMENT_TYPES = {
+  ENROLLMENT_DECLARATION: 'Declaração de matrícula',
+  ATTENDANCE_PROOF: 'Comprovante de frequência',
+  PARTIAL_TRANSCRIPT: 'Histórico parcial',
+} as const
+export type DocumentType = keyof typeof DOCUMENT_TYPES
+
+export const issuedDocument = pgTable(
+  'issued_document',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    schoolId: uuid('school_id').notNull(),
+    studentId: uuid('student_id').notNull(),
+    docType: text('doc_type').notNull(),
+    verificationCode: text('verification_code').notNull().unique(),
+    /** Snapshot dos dados no momento da emissão (não muda se os dados mudarem depois). */
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    issuedBy: text('issued_by'),
+    revokedAt: timestamp('revoked_at', tz),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    index('issued_document_school_time').on(t.schoolId, t.createdAt),
+    index('issued_document_student').on(t.studentId),
   ],
 )
