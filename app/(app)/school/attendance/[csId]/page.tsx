@@ -29,6 +29,8 @@ import {
   groupTotals,
   listRecentSessions,
 } from '@/lib/attendance-queries'
+import { findBrazilHoliday } from '@/lib/brazil-holidays'
+import { listSchoolDays } from '@/lib/calendar-queries'
 import { getClassSubjectForGrading, gradeScope } from '@/lib/grade-queries'
 import { UUID_RE } from '@/lib/school-action'
 import { formatDate, requireSchoolPage } from '@/lib/school-page'
@@ -58,14 +60,23 @@ export default async function AttendanceSessionPage({
   const cs = await getClassSubjectForGrading(schoolId, csId, scope)
   if (!cs) notFound()
 
-  const [session, roster, recent, settings, totalsRows, currentRoster] = await Promise.all([
+  const [session, roster, recent, settings, totalsRows, currentRoster, dayOverrides] = await Promise.all([
     getAttendanceSession(schoolId, csId, date),
     getRosterOn(schoolId, cs.classId, date),
     listRecentSessions(schoolId, csId),
     getAttendanceSettings(schoolId),
     getAttendanceTotals(schoolId, { classSubjectId: csId }),
     getClassRoster(schoolId, cs.classId),
+    listSchoolDays(schoolId, date, date),
   ])
+  const dayOverride = dayOverrides[0] ?? null
+  const officialHoliday = findBrazilHoliday(date, { includeOptional: true })
+  const holidayNotice =
+    dayOverride && !dayOverride.isSchoolDay
+      ? `Dia não letivo registrado pela escola${dayOverride.reason ? `: ${dayOverride.reason}` : ''}.`
+      : officialHoliday && !(dayOverride?.isSchoolDay)
+        ? `${officialHoliday.kindLabel}: ${officialHoliday.name} (${officialHoliday.legalBasis}).`
+        : null
   const [records, history] = session
     ? await Promise.all([getSessionRecords(schoolId, session.id), getAttendanceHistory(schoolId, session.id)])
     : [[], []]
@@ -100,6 +111,11 @@ export default async function AttendanceSessionPage({
             Abrir data
           </Button>
         </form>
+        {holidayNotice ? (
+          <div role="status" className="border-b border-border bg-accent/40 px-4 py-3 text-sm text-accent-foreground">
+            <strong>Atenção ({formatDate(date)}):</strong> {holidayNotice} Caso haja aula de reposição autorizada, você ainda pode registrar a chamada normalmente.
+          </div>
+        ) : null}
 
         {roster.length === 0 ? (
           <EmptyState title="Sem alunos" description="Nenhum aluno estava matriculado nesta turma na data escolhida." />

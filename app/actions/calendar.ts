@@ -1,10 +1,12 @@
 'use server'
 
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, gte, isNull, lte, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { recordAudit } from '@/lib/audit'
+import { getBrazilHolidays, holidayNoonDate } from '@/lib/brazil-holidays'
 import { db } from '@/lib/db'
 import { appointment, appointmentSlot, calendarEvent, calendarEventType, parent, schoolDay, student, studentParent, studentPassport } from '@/lib/db/schema'
-import { isCalendarAudience, isoDate } from '@/lib/calendar'
+import { isCalendarAudience, isoDate, localDate } from '@/lib/calendar'
 import { requireSchoolAction, runAction, UUID_RE } from '@/lib/school-action'
 import type { ActionState } from '@/lib/validation'
 
@@ -15,6 +17,8 @@ function value(formData: FormData, key: string, max = 500) {
 function refresh() {
   revalidatePath('/school/calendar')
   revalidatePath('/school/appointments')
+  revalidatePath('/school/attendance')
+  revalidatePath('/family')
   revalidatePath('/family/agenda')
   revalidatePath('/family/appointments')
 }
@@ -53,6 +57,108 @@ export async function setSchoolDay(_: ActionState, formData: FormData): Promise<
     await db.insert(schoolDay).values({ schoolId, day, isSchoolDay, reason: value(formData, 'reason', 200) || null, createdBy: userId }).onConflictDoUpdate({ target: [schoolDay.schoolId, schoolDay.day], set: { isSchoolDay, reason: value(formData, 'reason', 200) || null, updatedAt: new Date() } })
     refresh()
     return { ok: true, message: 'Dia letivo atualizado.' }
+  })
+}
+
+function normalizeText(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+}
+
+export async function importBrazilHolidays(_: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction('calendar.brazil_holidays_import_failed', async () => {
+    const { schoolId, userId } = await requireSchoolAction('school:manage_calendar')
+    const year = Number(value(formData, 'year', 4))
+    const includeOptional = formData.get('includeOptional') === 'on' || formData.get('includeOptional') === 'true'
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      return { ok: false, message: 'Informe um ano válido entre 2000 e 2100.' }
+    }
+
+    const holidays = getBrazilHolidays(year, { includeOptional })
+    const yearStart = new Date(`${year}-01-01T00:00:00-03:00`)
+    const yearEnd = new Date(`${year}-12-31T23:59:59-03:00`)
+
+    const insertedEvents = await db.transaction(async (tx) => {
+      const existingTypes = await tx
+        .select({ id: calendarEventType.id, name: calendarEventType.name })
+        .from(calendarEventType)
+        .where(and(eq(calendarEventType.schoolId, schoolId), isNull(calendarEventType.deletedAt)))
+
+      const ensureType = async (name: string, color: string) => {
+        const found = existingTypes.find((t) => normalizeText(t.name) === normalizeText(name))
+        if (found) return found.id
+        const [created] = await tx
+          .insert(calendarEventType)
+          .values({ schoolId, name, color, audience: 'ALL' })
+          .returning({ id: calendarEventType.id })
+        existingTypes.push({ id: created.id, name })
+        return created.id
+      }
+
+      const holidayTypeId = await ensureType('Feriado nacional', 'AMBER')
+      const optionalTypeId = includeOptional ? await ensureType('Ponto facultativo', 'SLATE') : holidayTypeId
+
+      const existingEvents = await tx
+        .select({ title: calendarEvent.title, startsAt: calendarEvent.startsAt })
+        .from(calendarEvent)
+        .where(
+          and(
+            eq(calendarEvent.schoolId, schoolId),
+            isNull(calendarEvent.deletedAt),
+            gte(calendarEvent.startsAt, yearStart),
+            lte(calendarEvent.startsAt, yearEnd),
+          ),
+        )
+      const existingKeys = new Set(existingEvents.map((e) => `${localDate(e.startsAt)}::${normalizeText(e.title)}`))
+
+      let createdCount = 0
+      for (const h of holidays) {
+        const reason = `${h.name} (${h.kindLabel})`
+        await tx
+          .insert(schoolDay)
+          .values({ schoolId, day: h.date, isSchoolDay: false, reason, createdBy: userId })
+          .onConflictDoUpdate({
+            target: [schoolDay.schoolId, schoolDay.day],
+            set: { isSchoolDay: false, reason, updatedAt: new Date() },
+          })
+
+        const key = `${h.date}::${normalizeText(h.name)}`
+        if (!existingKeys.has(key)) {
+          await tx.insert(calendarEvent).values({
+            schoolId,
+            typeId: h.kind === 'OPTIONAL' ? optionalTypeId : holidayTypeId,
+            title: h.name,
+            description: `${h.legalBasis} · Dia não letivo`,
+            startsAt: holidayNoonDate(h.date),
+            endsAt: new Date(`${h.date}T23:59:59-03:00`),
+            location: 'Brasil',
+            isSchoolDay: false,
+            createdBy: userId,
+          })
+          existingKeys.add(key)
+          createdCount++
+        }
+      }
+      return createdCount
+    })
+
+    await recordAudit({
+      action: 'calendar.brazil_holidays_imported',
+      entityType: 'calendar',
+      entityId: String(year),
+      schoolId,
+      actorUserId: userId,
+      metadata: { year, includeOptional, totalDates: holidays.length, insertedEvents },
+    })
+
+    refresh()
+    return {
+      ok: true,
+      message: `${holidays.length} data(s) oficial(is) de ${year} aplicada(s) aos dias não letivos${insertedEvents > 0 ? ` e ${insertedEvents} evento(s) adicionado(s) ao calendário` : ' (eventos já estavam cadastrados)'}.`,
+    }
   })
 }
 

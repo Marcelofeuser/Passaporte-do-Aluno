@@ -4,7 +4,8 @@ import { ArrowRight, BookOpen, CalendarDays, ClipboardList, GraduationCap } from
 import { buttonClasses } from '@/components/ui/button'
 import { ActionForm } from '@/components/school/action-form'
 import { Card, CardHeader, EmptyState, PageTitle } from '@/components/ui/card'
-import { calendarDateTime } from '@/lib/calendar'
+import { getBrazilHolidaysInRange, holidayNoonDate } from '@/lib/brazil-holidays'
+import { calendarDate, calendarDateTime, localDate } from '@/lib/calendar'
 import { listCalendarEvents } from '@/lib/calendar-queries'
 import { attendanceRate, formatRate, sumTotals, todayISO } from '@/lib/attendance'
 import {
@@ -89,7 +90,26 @@ export default async function FamilyDashboardPage({
   const overall = sumTotals(yearTotals)
   const name = selected.socialName || selected.fullName
   const detailHref = `/family/acompanhamento${sp.student ? `?student=${selected.id}` : ''}`
-  const nextEvents = events.slice(0, 3)
+  const existingEventKeys = new Set(
+    events.map((e) => `${localDate(e.startsAt)}::${e.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()}`),
+  )
+  const holidayEvents = getBrazilHolidaysInRange(eventsFrom, eventsTo)
+    .filter((h) => !existingEventKeys.has(`${h.date}::${h.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()}`))
+    .map((h) => ({
+      id: `br-holiday-${h.date}`,
+      title: h.name,
+      description: `${h.legalBasis} · Dia não letivo`,
+      startsAt: holidayNoonDate(h.date),
+      location: 'Brasil' as string | null,
+      typeName: h.kindLabel,
+      allDay: true,
+    }))
+  const nextEvents = [
+    ...events.map((e) => ({ ...e, allDay: !e.isSchoolDay })),
+    ...holidayEvents,
+  ]
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+    .slice(0, 4)
   const recentOccurrences = classId
     ? await listStudentOccurrences(schoolId, selected.id, { visibleOnly: true, limit: 5 })
     : []
@@ -229,7 +249,7 @@ export default async function FamilyDashboardPage({
               <li key={event.id} className="px-4 py-3">
                 <strong>{event.title}</strong>
                 <p className="text-sm text-muted-foreground">
-                  {event.typeName} · {calendarDateTime(event.startsAt)}
+                  {event.typeName} · {event.allDay ? `${calendarDate(event.startsAt)} (Dia todo)` : calendarDateTime(event.startsAt)}
                   {event.location ? ` · ${event.location}` : ''}
                 </p>
                 {event.description ? <p className="mt-1 text-sm">{event.description}</p> : null}
