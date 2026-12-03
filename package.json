@@ -8,6 +8,7 @@
     "build:railway": "next build && cp -r .next/static .next/standalone/.next/static && (cp -r public .next/standalone/public 2>/dev/null || true)",
     "start": "next start",
     "start:railway": "HOSTNAME=0.0.0.0 node .next/standalone/server.js",
+    "db:migrate": "node scripts/db/migrate.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
