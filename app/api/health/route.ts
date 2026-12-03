@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
 
-/** Healthcheck usado pelo Railway para verificar o app e a conexão com o PostgreSQL. */
+/** Healthcheck da aplicação e da conexão com o Neon PostgreSQL. */
 export async function GET() {
   try {
     await pool.query('SELECT 1')
