@@ -16,7 +16,12 @@ const TYPE_TONE: Record<string, string> = {
   SAIDA: 'bg-accent text-accent-foreground',
 }
 
-const METHOD_LABEL: Record<string, string> = { NFC: 'carteirinha NFC', FACIAL: 'biometria facial', MANUAL: 'registro manual' }
+const METHOD_LABEL: Record<string, string> = {
+  QR_CAMERA: 'câmera / QR Code da carteirinha',
+  NFC: 'carteirinha NFC',
+  FACIAL: 'biometria facial',
+  MANUAL: 'registro manual',
+}
 
 export default async function FamilyAccessPage({ searchParams }: { searchParams: Promise<{ student?: string }> }) {
   const { ctx, schoolId, role } = await requireSchoolPage('family:view')

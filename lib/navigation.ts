@@ -50,7 +50,7 @@ export const SCHOOL_SECTIONS: SchoolSection[] = [
   { href: '/school/transfers', label: 'Transferências', description: 'Solicitações recebidas e mudança de escola responsável', permission: 'school:view_students' },
   { href: '/school/classes', label: 'Turmas', description: 'Turmas por ano letivo, disciplinas e alunos', permission: 'school:view_academic' },
   { href: '/school/achievements', label: 'Passaporte de conquistas', description: 'Registros, categorias e evidências dos alunos', permission: 'school:manage_achievements' },
-  { href: '/school/passport', label: 'Carteirinha e QR Code', description: 'Passaporte educacional com QR Code de validação', permission: 'school:view_access' },
+  { href: '/school/passport', label: 'Carteirinha e QR Code', description: 'Carteirinha digital, conexão com câmeras e registro de entrada/saída', permission: 'school:view_access' },
   { href: '/school/documents', label: 'Documentos', description: 'Declarações emitidas e códigos de autenticidade', permission: 'school:view_access' },
   { href: '/school/access', label: 'Portaria', description: 'Entradas e saídas via NFC e biometria facial', permission: 'school:view_access' },
   { href: '/school/communication', label: 'Comunicação', description: 'Mural de avisos para a escola e turmas', permission: 'school:view_communication' },

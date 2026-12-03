@@ -19,7 +19,12 @@ const TYPE_TONE: Record<string, string> = {
   SAIDA: 'bg-accent text-accent-foreground',
 }
 
-const METHOD_LABEL: Record<string, string> = { NFC: 'NFC', FACIAL: 'Biometria facial', MANUAL: 'Manual' }
+const METHOD_LABEL: Record<string, string> = {
+  QR_CAMERA: 'Câmera / QR Code',
+  NFC: 'NFC',
+  FACIAL: 'Biometria facial',
+  MANUAL: 'Manual',
+}
 
 export default async function SchoolAccessPage() {
   const { ctx, schoolId, role } = await requireSchoolPage('school:view_access')
