@@ -517,13 +517,13 @@ function KpiBox({
   tone: string
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-xs">
-      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', tone)}>
+    <div className="surface-3d flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]', tone)}>
         <Icon className="size-4" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold text-muted-foreground">{label}</p>
-        <p className="truncate font-mono text-base font-extrabold">{value}</p>
+        <p className="truncate text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+        <p className="truncate font-mono text-base font-bold tabular-nums">{value}</p>
       </div>
     </div>
   )
