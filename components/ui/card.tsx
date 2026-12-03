@@ -67,7 +67,7 @@ export function RoleStamp({ children, className }: { children: React.ReactNode; 
   return (
     <span
       className={cn(
-        'inline-flex -rotate-3 items-center rounded-lg border-2 border-dashed border-accent bg-coral/15 px-2 py-0.5 font-mono text-xs font-bold tracking-wider text-accent-foreground uppercase',
+        'inline-flex w-fit -rotate-3 items-center rounded-lg border-2 border-dashed border-accent bg-coral/15 px-2.5 py-0.5 font-mono text-xs font-bold tracking-wider text-accent-foreground uppercase',
         className,
       )}
     >

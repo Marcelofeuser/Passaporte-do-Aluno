@@ -48,17 +48,17 @@ export function BottomNav({ items, unread }: { items: NavItem[]; unread: number 
       aria-label="Navegação principal"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_oklch(0.45_0.1_240/0.3)] backdrop-blur md:hidden"
     >
-      <ul className="flex overflow-x-auto px-1">
+      <ul className="flex gap-1.5 overflow-x-auto px-2">
         {items.map((item) => {
           const Icon = ICONS[item.icon]
           const active = isActive(pathname, item.href)
           return (
-            <li key={item.href} className="min-w-16 flex-1">
+            <li key={item.href} className="min-w-[4.5rem] shrink-0 flex-1">
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-bold transition-transform active:scale-90',
+                  'relative flex min-h-16 flex-col items-center justify-center gap-1 px-1.5 text-[11px] font-bold transition-transform active:scale-90',
                   active ? 'text-primary' : 'text-muted-foreground',
                 )}
               >
