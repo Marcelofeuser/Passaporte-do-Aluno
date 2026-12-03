@@ -1,39 +1,27 @@
 import { betterAuth } from 'better-auth'
-import { and, eq, isNull } from 'drizzle-orm'
+import { twoFactor } from 'better-auth/plugins'
 import { db, pool } from '@/lib/db'
-import { schoolMembership } from '@/lib/db/schema'
 import { recordAudit } from '@/lib/audit'
 import { logger } from '@/lib/logger'
 
-async function bootstrapSuperAdmin(userId: string) {
-  const existing = await db
-    .select({ id: schoolMembership.id })
-    .from(schoolMembership)
-    .where(and(eq(schoolMembership.role, 'SUPER_ADMIN'), isNull(schoolMembership.deletedAt)))
-    .limit(1)
-  if (existing.length > 0) return
+const railwayOrigin = process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+  : undefined
 
-  await db.insert(schoolMembership).values({ userId, role: 'SUPER_ADMIN', schoolId: null })
-  await recordAudit({
-    action: 'platform.super_admin_bootstrapped',
-    entityType: 'user',
-    entityId: userId,
-    actorUserId: userId,
-  })
-  logger.info('auth.super_admin_bootstrapped', { userId })
-}
+const extraTrustedOrigins = (process.env.TRUSTED_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
+const authBaseUrl = process.env.BETTER_AUTH_URL ?? railwayOrigin
 
 export const auth = betterAuth({
   database: pool,
-  baseURL:
-    process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : process.env.V0_RUNTIME_URL),
+  plugins: [twoFactor({ issuer: 'Passaporte do Aluno', backupCodeOptions: { storeBackupCodes: 'encrypted' } })],
+  baseURL: authBaseUrl,
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     autoSignIn: true,
     minPasswordLength: 8,
     maxPasswordLength: 128,
@@ -73,7 +61,6 @@ export const auth = betterAuth({
             entityId: createdUser.id,
             actorUserId: createdUser.id,
           })
-          await bootstrapSuperAdmin(createdUser.id)
         },
       },
     },
@@ -90,25 +77,14 @@ export const auth = betterAuth({
       },
     },
   },
-  trustedOrigins: [
-    ...(process.env.NODE_ENV === 'development'
-      ? [
-          'http://localhost:3000',
-          ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
-          ...(process.env.V0_DEV_APP_URL ? [process.env.V0_DEV_APP_URL] : []),
-          ...(process.env.V0_BUILD_URL ? [process.env.V0_BUILD_URL] : []),
-          ...(process.env.V0_SANDBOX_URL ? [process.env.V0_SANDBOX_URL] : []),
-        ]
-      : []),
-    ...(process.env.NODE_ENV === 'production'
-      ? [
-          ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-          ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
-            ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
-            : []),
-        ]
-      : []),
-  ],
+  trustedOrigins: Array.from(
+    new Set([
+      ...(process.env.NODE_ENV === 'development' ? ['http://localhost:3000'] : []),
+      ...(authBaseUrl ? [authBaseUrl] : []),
+      ...(railwayOrigin ? [railwayOrigin] : []),
+      ...extraTrustedOrigins,
+    ]),
+  ),
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
@@ -118,16 +94,4 @@ export const auth = betterAuth({
     window: 60,
     max: 30,
   },
-  ...(process.env.NODE_ENV === 'development'
-    ? {
-        advanced: {
-          // Required by the cross-site v0 preview iframe. Without these
-          // attributes, login succeeds but the next request appears signed out.
-          defaultCookieAttributes: {
-            sameSite: 'none' as const,
-            secure: true,
-          },
-        },
-      }
-    : {}),
 })

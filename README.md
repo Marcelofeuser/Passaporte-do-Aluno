@@ -1,75 +1,48 @@
-# React + TypeScript + Vite
+# Passaporte do Aluno
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Plataforma escolar para acompanhar toda a jornada do aluno, conectando escolas, equipes pedagógicas, responsáveis e estudantes com histórico escolar imutável e passaporte de conquistas.
 
-Currently, two official plugins are available:
+## Áreas do produto
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Escola:** estudantes, turmas, matrículas, transferências entre escolas, frequência, notas, passaporte de conquistas, biblioteca, calendário, atendimentos, ocorrências, professores, disciplinas e anos letivos.
+- **Família e Aluno:** passaporte de conquistas (com timeline, filtros e impressão em PDF), agenda, atendimentos e biblioteca.
+- **Administração:** gestão de escolas, auditoria imutável e segurança reforçada (2FA/TOTP).
 
-## React Compiler
+## Tecnologias (100% Railway)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Aplicação:** Next.js 16 (App Router, `output: 'standalone'`) e React 19
+- **Interface:** TypeScript e Tailwind CSS 4
+- **Autenticação:** Better Auth (com plugin 2FA/TOTP)
+- **Banco de dados:** Railway PostgreSQL com Drizzle ORM (`lib/db/schema.ts` e migrações em `migrations/`)
+- **Arquivos privados:** Railway Storage Bucket (S3 via `@aws-sdk/client-s3`) ou Railway Volume
+- **Rotinas agendadas:** Railway Cron Jobs protegidos por `CRON_SECRET`
+- **IA pedagógica:** Gemini API (`AI_API_KEY`)
 
-## Expanding the ESLint configuration
+## Desenvolvimento local
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Requer Node.js compatível com Next.js 16 e `pnpm`.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Configure `DATABASE_URL` e `BETTER_AUTH_SECRET` antes de iniciar. Sem `STORAGE_BUCKET` configurado, os uploads privados são gravados localmente em `.storage/` (ou no diretório definido em `STORAGE_DIR` / `RAILWAY_VOLUME_MOUNT_PATH`).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Deploy no Railway
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. Provisione o serviço **PostgreSQL** no Railway e vincule `DATABASE_URL` ao serviço web (a rede interna `*.railway.internal` é detectada automaticamente sem exigir SSL).
+2. Configure **Railway Storage Bucket** (`STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`) ou anexe um **Railway Volume** definindo `STORAGE_DIR`.
+3. Defina `BETTER_AUTH_SECRET`, `CRON_SECRET`, `AI_API_KEY` (Gemini API) e, se usar domínio próprio, `BETTER_AUTH_URL`.
+4. O arquivo `railway.json` configura o build standalone (`pnpm build:railway`), o start (`pnpm start:railway`) e o healthcheck em `/api/health`.
+5. Configure dois **Railway Cron Jobs** autenticados com `Authorization: Bearer $CRON_SECRET`:
+   - `GET /api/cron/library-alerts` (`0 10 * * *`)
+   - `GET /api/cron/calendar-alerts` (`0 11 * * *`)
 
+## Verificações
+
+```bash
+pnpm typecheck
+pnpm build
 ```

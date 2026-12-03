@@ -1,5 +1,5 @@
 -- Fase 9: calendário escolar, dias letivos e horários de atendimento.
--- Script idempotente para PostgreSQL/Neon.
+-- Script idempotente para PostgreSQL.
 
 CREATE TABLE IF NOT EXISTS calendar_event_type (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), school_id uuid NOT NULL REFERENCES school(id) ON DELETE CASCADE,
